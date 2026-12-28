@@ -1,0 +1,159 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamal Rider App</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box;margin:0;font-family:sans-serif}
+button,input{font-size:16px;padding:13px;border-radius:10px;border:1px solid #ccc}
+button{background:#0f766e;color:#fff}
+.box{padding:30px;display:grid;gap:14px}
+#main,#menu,#page{display:none}
+#map{height:70vh}
+.bar{display:flex;gap:8px;padding:10px;flex-wrap:wrap}
+#menu,#page{position:fixed;inset:0;background:#fff;z-index:2000;padding:20px;overflow:auto}
+#menu button{display:block;width:100%;margin-top:8px}
+#text{white-space:pre-line;margin:25px 0}
+</style>
+<style id="mobile">
+body{background:#f3f6f6;color:#17252a}
+button{min-height:48px;font-weight:600;cursor:pointer;border:0}
+button:active{transform:scale(.97)}
+input{width:100%;background:#fff}
+.box{min-height:100dvh;align-content:center;max-width:440px;margin:auto;text-align:center}
+.box h2{color:#0f766e;font-size:28px}
+#map{height:100dvh}
+.leaflet-top{top:72px}
+.leaflet-bottom{bottom:100px}
+#main>.bar{position:fixed;left:0;right:0;z-index:1100}
+#main>.bar:first-child{top:0;justify-content:space-between}
+#main>.bar:first-child button{background:#fff;color:#17252a;border-radius:30px;box-shadow:0 2px 10px #0003}
+#main>.bar:first-child #status.online{background:#16a34a;color:#fff}
+#main>.bar:last-child{bottom:0;background:#fff;padding:22px 20px calc(22px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;box-shadow:0 -4px 14px #0002}
+#hello{background:#0f766e;color:#fff;margin:-20px -20px 16px;padding:40px 20px 24px;overflow-wrap:anywhere}
+#items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#menu #items button{margin:0;background:#eef4f4;color:#17252a;min-height:70px}
+#menu #items button:nth-child(n+5){grid-column:1/-1;min-height:52px;text-align:left;background:#fff;border-bottom:1px solid #e5eaea;border-radius:0}
+#close{width:100%;margin-top:16px}
+#page{text-align:center}
+#text{background:#f3f6f6;padding:28px 18px;border-radius:16px;line-height:1.7;overflow-wrap:anywhere}
+#back{width:100%}
+</style>
+<meta name="theme-color" content="#0f766e">
+</head>
+<body>
+<div class="box" id="s1">
+  <h2>Kamal Rider App</h2>
+  <input id="name" placeholder="Enter your name">
+  <button id="next">Continue</button>
+  <small>Kamal Rider App</small>
+</div>
+<div class="box" id="s2" style="display:none">
+  <h2>Your location</h2>
+  <input id="loc" placeholder="e.g. Deira, Dubai">
+  <button id="go">Open app</button>
+</div>
+
+<div id="main">
+  <div class="bar">
+    <button id="open">☰ Menu</button>
+    <button id="status">Offline</button>
+    <button id="live">◎ Live</button>
+  </div>
+  <div id="map"></div>
+  <div class="bar"><b>Starting area:</b> <span id="info"></span></div>
+</div>
+
+<div id="menu">
+  <h2 id="hello"></h2>
+  <div id="items"></div>
+  <button id="close">Close</button>
+</div>
+<div id="page">
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <button id="back">Back</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const show = (id, v="block") => $(id).style.display = v;
+let name, place, map, dot;
+
+$("next").onclick = () => {
+  name = $("name").value.trim();
+  if (!name) return alert("Enter your name");
+  show("s1","none"); show("s2","grid");
+};
+
+$("go").onclick = async () => {
+  place = $("loc").value.trim();
+  if (!place) return alert("Enter your location");
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ae&viewbox=54.89,25.36,55.65,24.79&bounded=1&q=" + encodeURIComponent(place));
+    const d = await r.json();
+    if (!d.length) return alert("Location not found. Add the city name.");
+    show("s2","none"); show("main");
+    const at = [+d[0].lat, +d[0].lon];
+    map = L.map("map").setView(at, 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution:"© OpenStreetMap"}).addTo(map);
+    L.marker(at).addTo(map);
+    $("info").textContent = place;
+    $("hello").textContent = "Hi, " + name;
+  } catch(e) { alert("Error. Check your internet."); }
+};
+
+$("live").onclick = () => {
+  if (dot) return map.setView(dot.getLatLng(), 16);
+  navigator.geolocation.watchPosition(p => {
+    const at = [p.coords.latitude, p.coords.longitude];
+    if (!dot) { dot = L.circleMarker(at, {radius:9}).addTo(map); map.setView(at,16); }
+    dot.setLatLng(at);
+  }, () => alert("Allow location permission"), {enableHighAccuracy:true});
+};
+
+$("status").onclick = e => e.target.textContent = e.target.textContent === "Offline" ? "Online" : "Offline";
+$("open").onclick = () => show("menu");
+$("close").onclick = () => show("menu","none");
+$("back").onclick = () => show("page","none");
+
+const pages = {
+  "Inbox":"Your inbox is empty.",
+  "Schedule":"Your schedule is empty.",
+  "Wallet":"Your wallet is empty.",
+  "Payments":"No payments yet.",
+  "My profile":"",
+  "Opportunities":"No opportunities available.",
+  "Resources":"No resources available.",
+  "Privacy":"Learning project. We do not save your data. Your typed location is sent to OpenStreetMap to find the map."
+};
+for (const p in pages) {
+  const b = document.createElement("button");
+  b.textContent = p;
+  b.onclick = () => {
+    show("menu","none"); show("page");
+    $("title").textContent = p;
+    $("text").textContent = p === "My profile" ? "Name: " + name + "\nLocation: " + place : pages[p];
+  };
+  $("items").appendChild(b);
+}
+</script>
+<script id="enterkey">
+for (const [box, btn] of [["name","next"],["loc","go"]]) {
+  document.getElementById(box).addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById(btn).click();
+  });
+}
+</script>
+<script>
+document.getElementById("status").addEventListener("click", e => e.target.classList.toggle("online"));
+for (const [box, btn] of [["name","next"],["loc","go"]])
+  document.getElementById(box).addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.repeat && !document.getElementById("enterkey")) document.getElementById(btn).click();
+  });
+</script>
+</body>
+</html>
